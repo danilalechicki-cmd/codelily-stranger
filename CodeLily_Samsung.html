@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#020304"><meta name="color-scheme" content="dark"><title>Для незнакомца — CodeLily</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020304;color:#eee}
+body{font-family:ui-monospace,Consolas,monospace}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;top:5%;left:0;right:0;text-align:center;color:#c5aab9;font:10px ui-monospace,monospace;letter-spacing:3px;opacity:.8;pointer-events:none}
+.panel{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);width:min(92vw,520px);height:92px;border:1px solid #42313d;border-radius:8px;background:rgba(9,8,13,.95);overflow:hidden;box-shadow:0 5px 25px #000}
+.bar{height:19px;background:#1a141c;border-bottom:1px solid #382b36;display:flex;align-items:center;padding:0 9px;gap:5px;color:#c4b5c0;font:9px system-ui}
+.dot{width:6px;height:6px;border-radius:50%;background:#ff668a}.dot:nth-child(2){background:#e8c45b}.dot:nth-child(3){background:#6ed69b}
+pre{margin:6px 9px;color:#d4c6d0;font-size:8px;line-height:1.45;white-space:pre;overflow:hidden}.pink{color:#ff9bd1}.green{color:#83e5a5}.blue{color:#9bc8ff}
+.caption{position:absolute;left:0;right:0;bottom:calc(3% + 105px);text-align:center;opacity:0;transition:opacity 1.2s;text-shadow:0 0 14px #ff7ec6;pointer-events:none}
+.caption.show{opacity:1}.caption h1{font:normal clamp(25px,6vw,40px) Georgia,serif;margin:0 0 6px}.caption p{font:12px/1.5 system-ui,sans-serif;color:#f3dbe8;margin:0}
+</style></head>
+<body>
+<canvas id="scene"></canvas><div class="top">A LITTLE GIFT FOR YOU</div>
+<div class="caption" id="caption"><h1>Для незнакомца</h1><p>Нежность — в каждом лепестке.</p></div>
+<div class="panel"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span style="margin-left:6px">lily_particles.js — CodeLily</span></div>
+<pre><span class="pink">const</span> lily = createLily({ petals: 6, glyphs });
+<span class="green">particles</span>.formPetals(lily.curves);
+<span class="blue">drawGlyph</span>(symbol, x, y, petalTone);</pre></div>
+<script>
+(() => {
+"use strict";
+const canvas=document.getElementById("scene"),ctx=canvas.getContext("2d",{alpha:false,desynchronized:true});
+const caption=document.getElementById("caption");
+const GLYPHS="01{}[]<>/\\|+*.:;=~^xX#%&";
+const TAU=Math.PI*2;
+const palette=["#ff4f9a","#ff79b5","#ffacd0","#ffe0ef","#fff8fc","#e92f83"];
+const coarse=matchMedia("(pointer: coarse)").matches;
+const samsungAndroid=/Android/i.test(navigator.userAgent)&&(/SM-[A-Z0-9]+/i.test(navigator.userAgent)||/SamsungBrowser/i.test(navigator.userAgent));
+const lowMemory=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
+let W=0,H=0,D=1,items=[],last=0,elapsed=0;
+let targetFrameMs=samsungAndroid?1000/40:((coarse&&lowMemory)?1000/45:1000/60),slowFrames=0,fastFrames=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function push(out,x,y,type,color){
+ out.push({tx:x,ty:y,type,color,char:GLYPHS[(Math.random()*GLYPHS.length)|0],
+ size:rand(.9,1.12),delay:rand(0,900),phase:rand(0,TAU),speed:rand(.75,1.2),
+ x:rand(0,W),y:rand(0,H)});
+}
+// Six long, overlapping lily tepals. Each petal is a tapered lens,
+// not a radial star point: broad in the middle, narrow at both ends.
+function petalPoint(cx,cy,angle,t,u,length,width){
+ const along=(t-.5)*2;
+ const halfWidth=Math.pow(Math.max(0,Math.sin(Math.PI*t)),.78)*width;
+ const lateral=u*halfWidth;
+ const ca=Math.cos(angle),sa=Math.sin(angle);
+ return {x:cx+ca*along*length-sa*lateral,y:cy+sa*along*length+ca*lateral};
+}
+function build(){
+ const out=[],cx=W*.5,cy=H*.405;
+ const scale=Math.min(W*.46,H*.38);
+ const length=scale*.72,width=scale*.245;
+ const spacing=samsungAndroid?clamp(Math.min(W,H)*.024,11.5,13.2):clamp(Math.min(W,H)*.021,9.2,11.2);
+ // Six broad petals, rotated so the top petal is nearly vertical.
+ for(let k=0;k<6;k++){
+  const angle=-Math.PI/2+k*TAU/6;
+  // Sparse local grid in petal coordinates; random thinning leaves black gaps.
+  const steps=Math.ceil((length*2)/spacing);
+  for(let i=0;i<=steps;i++){
+   const t=i/steps;
+   const half= Math.pow(Math.max(0,Math.sin(Math.PI*t)),.78)*width;
+   const across=Math.max(1,Math.floor((2*half)/spacing));
+   for(let j=0;j<=across;j++){
+    if(Math.random()>(samsungAndroid?.40:((coarse&&lowMemory)?.29:.34)))continue;
+    const u=across===0?0:(j/across)*2-1;
+    // Keep tips fine and petal shoulders rounded.
+    const p=petalPoint(cx,cy,angle,t,u,length,width);
+    const centerBias=1-Math.abs(u);
+    const edgeTone=Math.random();
+    let color;
+    if(t>.42&&t<.62&&centerBias>.65)color=palette[5];
+    else if(edgeTone<.23)color=palette[0];
+    else if(edgeTone<.48)color=palette[1];
+    else if(edgeTone<.78)color=palette[2];
+    else if(edgeTone<.94)color=palette[3];
+    else color=palette[4];
+    push(out,p.x,p.y,"petal",color);
+   }
+  }
+ }
+ // Small luminous throat where the six tepals meet.
+ for(let i=0;i<(samsungAndroid?42:((coarse&&lowMemory)?48:65));i++){
+  const a=rand(0,TAU),r=rand(0,scale*.075);
+  push(out,cx+Math.cos(a)*r,cy+Math.sin(a)*r,"throat",i%3?"#fff7cf":"#ffb7d7");
+ }
+ // Six thin stamens with visible tips, extending from the flower centre.
+ for(let k=0;k<6;k++){
+  const a=-Math.PI/2+k*TAU/6+.18, len=scale*.25;
+  for(let q=.12;q<1;q+=spacing/(len*1.6)){
+   const x=cx+Math.cos(a)*q*len,y=cy+Math.sin(a)*q*len;
+   push(out,x,y,"stamen",q>.82?"#ffd34f":"#fff3b0");
+  }
+ }
+ // Stem and two long narrow leaves, green glyphs with clear spacing.
+ const stemTop=cy+scale*.17,stemBottom=Math.min(H*.91,H-130);
+ for(let y=stemTop;y<stemBottom;y+=spacing*1.15){
+  const q=(y-stemTop)/(stemBottom-stemTop);
+  push(out,cx+Math.sin(q*2.2)*scale*.018,y,"stem",q<.45?"#baff6b":"#16f06a");
+ }
+ for(const side of [-1,1]){
+  const startY=stemTop+(stemBottom-stemTop)*.34,len=scale*.88;
+  for(let q=.08;q<.98;q+=spacing/len){
+   const half=Math.sin(Math.PI*q)*scale*.095;
+   for(let v=-1;v<=1;v++){
+    if(Math.random()<.73){
+     const x=cx+side*(q*len*.72+scale*.03);
+     const y=startY-q*scale*.20+v*half;
+     push(out,x,y,"leaf",v===0?"#c5ff72":"#20ed70");
+    }
+   }
+  }
+ }
+ // Few floating code glyphs around, kept away from the lily silhouette.
+ for(let i=0;i<(samsungAndroid?14:((coarse&&lowMemory)?20:35));i++){
+  const a=rand(0,TAU),r=rand(scale*.95,scale*1.35);
+  push(out,cx+Math.cos(a)*r,cy+Math.sin(a)*r*.8,"float",Math.random()<.5?"#ff8fc2":"#d5e0ef");
+ }
+ return out;
+}
+function resize(){
+ D=Math.min(devicePixelRatio||1,samsungAndroid?1.1:(coarse?1.25:1.5));W=innerWidth;H=innerHeight;
+ canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
+ ctx.setTransform(D,0,0,D,0,0);items=build();elapsed=0;last=0;slowFrames=0;fastFrames=0;
+ targetFrameMs=samsungAndroid?1000/40:((coarse&&lowMemory)?1000/45:1000/60);
+}
+function draw(now){
+ if(!last)last=now;
+ const delta=now-last;
+ if(delta>=targetFrameMs){
+  if(delta>30)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
+  if(delta<20)fastFrames++;else fastFrames=0;
+  if(slowFrames>18&&targetFrameMs<1000/40){targetFrameMs=1000/45;slowFrames=0;}
+  else if(fastFrames>240&&targetFrameMs>1000/60){targetFrameMs=1000/60;fastFrames=0;}
+  const step=Math.min(delta,50);
+  last=now-(delta%targetFrameMs);
+  elapsed+=step;
+  ctx.fillStyle="#020304";ctx.fillRect(0,0,W,H);
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  for(const p of items){
+   const t=clamp((elapsed-p.delay)/1350,0,1),e=1-Math.pow(1-t,3);
+   const tw=.88+.12*Math.sin(now*.0018*p.speed+p.phase);
+   ctx.globalAlpha=(t===0?.12:tw);ctx.fillStyle=p.color;
+   ctx.font=`${Math.round(8*p.size)}px ui-monospace,monospace`;
+   if(p.type==="throat"||p.type==="stamen"){ctx.shadowColor=p.color;ctx.shadowBlur=samsungAndroid?0.8:1.5;}
+   else ctx.shadowBlur=0;
+   ctx.fillText(p.char,p.x+(p.tx-p.x)*e,p.y+(p.ty-p.y)*e);
+  }
+  ctx.globalAlpha=1;ctx.shadowBlur=0;
+  if(elapsed>3700)caption.classList.add("show");
+ }
+ requestAnimationFrame(draw);
+}
+addEventListener("resize",resize,{passive:true});resize();requestAnimationFrame(draw);
+})();
+</script></body></html>
